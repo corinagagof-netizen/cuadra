@@ -398,8 +398,8 @@ function commit(i,x,y,demo){const p=S.hand[i],s=SH[p.s],now=performance.now();ac
     S.b=wipe(n,L);const empty=S.b.every(v=>!v);S.tl=(S.tl||0)+k;const party=empty||S.gold&&S.tl>2&&!S.fest;if(empty){gain+=3000;S.since=0}else if(party)gain+=1000;if(party){S.fest=true;if(!demo)setTimeout(fest,calm?0:90+far*42+260,empty)}
     kv+=2.4+k*1.2;punch=.012+k*.012;shake=k>1?k*3:0;glow=1;glowC=p.c;flash=Math.min(.34,.1+k*.06+m*.012);joyT=now+1100;holdT=calm?0:now+90+far*42+430;
     sfx.clear(k,S.combo,Math.round(far));buzz(k>1?[14,60,35,30,60]:[12,65,38]);
-    say('+'+fmt(gain),cx,cy,c*Math.min(1.75,1+k*.2+m*.05),k>1||m>3?COL[2]:'#fff',950,110);
-    const w=party?'':['','','¡Doble!','¡Triple!','¡Brutal!'][Math.min(k,4)];if(w)say(w,B.x+c*4,cy>B.y+c*4?cy-c*1.9:cy+c*1.9,c*1.5,'#fff',1200,260);
+    say('+'+fmt(gain),cx,cy,c*Math.min(.8,.52+k*.06+m*.015),k>1||m>3?COL[2]:'#fff',800,110);
+    const w=party?'':['','','¡Doble!','¡Triple!','¡Brutal!'][Math.min(k,4)];if(w)say(w,B.x+c*4,cy>B.y+c*4?cy-c*1.2:cy+c*1.2,c*.9,'#fff',950,260);
     $('live').textContent=`${k} ${k>1?'líneas':'línea'}, ${gain} puntos`}
   else{S.b=n;buzz(12);if(words.length)words=words.filter(w=>now-w.t>0);if(!S.hit)S.miss++}
   S.score+=gain;if(demo)return hud();
