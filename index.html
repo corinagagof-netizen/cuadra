@@ -87,6 +87,12 @@ label{display:flex;align-items:center;justify-content:space-between;min-height:4
 label input{appearance:none;width:54px;height:32px;border-radius:16px;background:var(--line);margin:0;position:relative;cursor:pointer;transition:background .2s;flex:none}
 label input::after{content:"";position:absolute;left:4px;top:4px;width:24px;height:24px;border-radius:50%;background:var(--ink);transition:transform .2s}
 label input:checked{background:var(--accent)}label input:checked::after{transform:translateX(22px);background:var(--on)}
+.vol{gap:18px}
+.vol input{flex:0 0 min(178px,66%);height:44px;background:none;touch-action:none}.vol input::after{content:none}
+.vol input::-webkit-slider-runnable-track{height:12px;border-radius:6px;background:linear-gradient(90deg,var(--accent) var(--v,100%),var(--line) 0)}
+.vol input::-moz-range-track{height:12px;border-radius:6px;background:linear-gradient(90deg,var(--accent) var(--v,100%),var(--line) 0)}
+.vol input::-webkit-slider-thumb{appearance:none;width:28px;height:28px;margin-top:-8px;border-radius:50%;background:var(--ink);box-shadow:0 0 0 3px var(--deep)}
+.vol input::-moz-range-thumb{width:28px;height:28px;border:0;border-radius:50%;background:var(--ink);box-shadow:0 0 0 3px var(--deep)}
 .mood{display:grid;grid-template-columns:auto auto auto;justify-content:center;gap:10px;min-height:56px;padding:0 8px;border-radius:16px;background:var(--panel);font-weight:600;font-size:clamp(14px,4.4vw,17px)}
 .mood span{opacity:.55;transition:opacity .3s}
 .mood:has(input:checked) span:last-child,.mood:not(:has(input:checked)) span:first-child{opacity:1}
@@ -120,7 +126,7 @@ label input:checked{background:var(--accent)}label input:checked::after{transfor
     <button data-s="caramelo" aria-label="Caramelo" style="background:linear-gradient(#ffb596,#ffe9dc)"></button>
     <button data-s="zen" aria-label="Jardín zen" style="background:repeating-radial-gradient(circle at 80% 20%,#f1efe7 0 6px,#d9d5c7 6px 8px)"></button></div>
   <label class="mood"><span aria-hidden="true">Dopamínico</span><input type="checkbox" role="switch" id="oA" aria-label="Modo ASMR"><span aria-hidden="true">ASMR</span></label>
-  <div><label>Sonido<input type="checkbox" id="oS"></label><label id="mus">Música<input type="checkbox" id="oM"></label><label>Vibración<input type="checkbox" id="oV"></label><label>Caritas<input type="checkbox" id="oF"></label></div>
+  <div><label class="vol">Sonido<input type="range" min="0" max="100" id="oS"></label><label class="vol" id="mus">Música<input type="range" min="0" max="100" id="oM"></label><label>Vibración<input type="checkbox" id="oV"></label><label>Caritas<input type="checkbox" id="oF"></label></div>
   <button class="go" id="close">Seguir</button>
 </div></dialog>
 <dialog id="end" aria-label="Fin de la partida"><div class="in">
@@ -208,7 +214,8 @@ const $=i=>document.getElementById(i),fmt=n=>Math.round(n).toLocaleString('es-ES
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem('cuadra.'+k))??d}catch{return d}};
 const store=(k,v)=>{try{localStorage.setItem('cuadra.'+k,JSON.stringify(v))}catch{}};
-const opt={skin:'ocaso',look:'barro',sound:true,faces:true,vib:true,asmr:false,music:true,...load('opt',{})};
+const opt={skin:'ocaso',look:'barro',faces:true,vib:true,asmr:false,...load('opt',{})};
+if(opt.vol==null){opt.vol=opt.sound===false?0:100;opt.mvol=opt.sound===false||opt.music===false?0:70;delete opt.sound;delete opt.music} // antes eran interruptores
 const best=load('best',{});if(!load('v2',false)){for(const k in best)best[k]*=10;store('best',best);store('v2',true)} // la puntuación ahora va por diez
 const VIVID=['#ff5548','#ff9328','#ffd02e','#46cf68','#27c3ea','#4c7bff','#ff6ac1'];let COL=VIVID;
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
@@ -220,21 +227,23 @@ const bestKey=()=>S.mode==='dia'?'dia:'+S.code:S.mode;
 const born=new Array(64).fill(0);let trayBorn=[0,0,0],back=[null,null,null];
 
 /* ---------- Sonido: golpe seco, cascada que sube y un grave debajo ---------- */
-let ac,bus,sbus,mbus,noise;
-const wake=()=>{if(!opt.sound)return;try{if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)();const r=ac.sampleRate;
-    bus=ac.createGain();const cp=ac.createDynamicsCompressor();cp.threshold.value=-16;cp.ratio.value=5;bus.connect(cp).connect(ac.destination);
+let ac,bus,sbus,mbus,fxVol,musVol,noise;
+// Volúmenes de 0 a 100. La curva cuadrada hace que la barrita se note pareja al oído; la música a 70 suena a su nivel natural.
+const setVol=()=>{if(!ac)return;const t=ac.currentTime;fxVol.gain.setTargetAtTime((opt.vol/100)**2,t,.02);musVol.gain.setTargetAtTime(2*(opt.mvol/100)**2,t,.05)};
+const wake=()=>{if(!opt.vol&&!(opt.asmr&&opt.mvol))return;try{if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)();const r=ac.sampleRate;
+    bus=ac.createGain();const cp=ac.createDynamicsCompressor();cp.threshold.value=-16;cp.ratio.value=5;fxVol=ac.createGain();fxVol.gain.value=(opt.vol/100)**2;musVol=ac.createGain();musVol.gain.value=2*(opt.mvol/100)**2;musVol.connect(ac.destination);bus.connect(cp).connect(fxVol).connect(ac.destination);
     const len=Math.floor(r*.9),ir=ac.createBuffer(2,len,r);for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len)**3.2}
     const cv=ac.createConvolver(),wet=ac.createGain();cv.buffer=ir;wet.gain.value=.22;bus.connect(cv).connect(wet).connect(cp);
     // Salida del modo ASMR: sin agudos que pinchen y con una sala más larga
     const ln=Math.floor(r*2.6),is=ac.createBuffer(2,ln,r);for(let ch=0;ch<2;ch++){const d=is.getChannelData(ch);let y=0;for(let i=0;i<ln;i++){y+=((Math.random()*2-1)-y)*.3;d[i]=y*(1-i/ln)**3}}
     sbus=ac.createBiquadFilter();sbus.type='lowpass';sbus.frequency.value=4200;sbus.Q.value=.3;const sv=ac.createConvolver(),sw=ac.createGain();sv.buffer=is;sw.gain.value=.55;sbus.connect(cp);
     const dl=ac.createDelay(1),fb=ac.createGain(),dw=ac.createGain();dl.delayTime.value=.44;fb.gain.value=.42;dw.gain.value=.3;sbus.connect(dl);dl.connect(fb).connect(dl);dl.connect(dw);dw.connect(cp);dw.connect(sv); // eco que se va apagando
-    mbus=ac.createGain();mbus.gain.value=0;mbus.connect(ac.destination);const ms=ac.createGain();ms.gain.value=.7;mbus.connect(ms).connect(sv);sbus.connect(sv).connect(sw).connect(cp);
+    mbus=ac.createGain();mbus.gain.value=0;mbus.connect(musVol);const mv=ac.createConvolver(),ms=ac.createGain();mv.buffer=is;ms.gain.value=.385;mbus.connect(mv).connect(ms).connect(musVol);sbus.connect(sv).connect(sw).connect(cp);
     noise=ac.createBuffer(1,r*3,r);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
   if(ac.state!=='running'&&!document.hidden)ac.resume()?.catch?.(()=>{});music()}catch{}};
 function env(v,t,d,a=.004){const e=ac.createGain();e.gain.setValueAtTime(.0001,t);e.gain.exponentialRampToValueAtTime(v,t+a);e.gain.exponentialRampToValueAtTime(.0001,t+d);e.connect(opt.asmr?sbus:bus);return e}
-function tone(f,d,v,at=0,type='sine',to){if(!ac||!opt.sound)return;const t=ac.currentTime+at,q=ac.createOscillator();q.type=type;q.frequency.setValueAtTime(f,t);if(to)q.frequency.exponentialRampToValueAtTime(to,t+d*.8);q.connect(env(v,t,d));q.start(t);q.stop(t+d+.03)}
-function hiss(f,d,v,at=0,Q=1){if(!ac||!opt.sound)return;const t=ac.currentTime+at,n=ac.createBufferSource(),b=ac.createBiquadFilter();n.buffer=noise;b.type='bandpass';b.frequency.value=f;b.Q.value=Q;n.connect(b).connect(env(v,t,d));n.start(t);n.stop(t+d+.02)}
+function tone(f,d,v,at=0,type='sine',to){if(!ac||!opt.vol)return;const t=ac.currentTime+at,q=ac.createOscillator();q.type=type;q.frequency.setValueAtTime(f,t);if(to)q.frequency.exponentialRampToValueAtTime(to,t+d*.8);q.connect(env(v,t,d));q.start(t);q.stop(t+d+.03)}
+function hiss(f,d,v,at=0,Q=1){if(!ac||!opt.vol)return;const t=ac.currentTime+at,n=ac.createBufferSource(),b=ac.createBiquadFilter();n.buffer=noise;b.type='bandpass';b.frequency.value=f;b.Q.value=Q;n.connect(b).connect(env(v,t,d));n.start(t);n.stop(t+d+.02)}
 const PENTA=[0,2,4,7,9],note=i=>392*2**((PENTA[i%5]+12*Math.floor(i/5))/12);
 const bell=(f,v,at,d=.5)=>{tone(f,d,v,at);tone(f*4,d*.25,v*.28,at);tone(f*2,d*.5,v*.3,at)};
 const LOUD={pick(){tone(480,.06,.12,0,'sine',760);hiss(2600,.02,.08)},snap(){hiss(3200,.012,.05,0,3)},hot(){bell(note(7),.07,0,.25);bell(note(9),.07,.06,.3)},
@@ -252,7 +261,7 @@ const vary=(f,a=.06)=>f*(1+(Math.random()-.5)*2*a);
 const wood=(f,v,at=0)=>{f=vary(f);tone(f,.13,v,at,'sine',f*.86);tone(f*2.7,.045,v*.3,at);hiss(1500,.03,v*.5,at,1.2)};
 const drip=(f,v,at=0)=>{f=vary(f,.1);tone(f,.11,v,at,'sine',f*1.9)};
 const kal=(f,v,at=0,d=1.8)=>{tone(f,d,v,at);tone(f*2,d*.45,v*.22,at);tone(f*5.4,.06,v*.08,at)};
-function air(f,d,v,at=0){if(!ac||!opt.sound)return;const t=ac.currentTime+at,n=ac.createBufferSource(),b=ac.createBiquadFilter();n.buffer=noise;b.type='bandpass';b.Q.value=.6;b.frequency.setValueAtTime(f*.6,t);b.frequency.linearRampToValueAtTime(f,t+d*.4);b.frequency.linearRampToValueAtTime(f*.5,t+d);n.connect(b).connect(env(v,t,d,d*.4));n.start(t,Math.random()*.4);n.stop(t+d+.02)}
+function air(f,d,v,at=0){if(!ac||!opt.vol)return;const t=ac.currentTime+at,n=ac.createBufferSource(),b=ac.createBiquadFilter();n.buffer=noise;b.type='bandpass';b.Q.value=.6;b.frequency.setValueAtTime(f*.6,t);b.frequency.linearRampToValueAtTime(f,t+d*.4);b.frequency.linearRampToValueAtTime(f*.5,t+d);n.connect(b).connect(env(v,t,d,d*.4));n.start(t,Math.random()*.4);n.stop(t+d+.02)}
 const SOFT={pick(){drip(430,.1);air(1800,.12,.05)},snap(){wood(620,.035)},hot(){kal(note(5),.07,0,.9)},
   drop(){wood(300,.34);air(900,.22,.08,.02)},no(){wood(210,.16)},
   clear(k,m,steps){const b=Math.min(m-1,5);air(1100,.9+steps*.085,.16,.06);
@@ -270,9 +279,9 @@ function bar(i,t){const h=CHORDS[i%CHORDS.length];
   for(const f of h)for(const d of[-4,4]){const q=ac.createOscillator();q.type='sine';q.frequency.value=f;q.detune.value=d;swell(q,.03,t,3.5,BAR-3.5,4.5);q.start(t);q.stop(t+BAR+4.6)}
   const n=ac.createBufferSource(),l=ac.createBiquadFilter();n.buffer=noise;n.loop=true;l.type='lowpass';l.frequency.value=520;n.connect(l);swell(l,.028,t,BAR*.55,0,BAR*.75);n.start(t,Math.random()*2);n.stop(t+BAR*1.3+.1);
   let at=1+Math.random()*1.5;while(at<BAR-.5){if(Math.random()<.75){const f=note(Math.floor(Math.random()*7))*(Math.random()<.35?.5:1);for(const[m,v,d]of[[1,.05,2.8],[2,.01,1.2]]){const q=ac.createOscillator();q.frequency.value=f*m;swell(q,v,t+at,.012,0,d);q.start(t+at);q.stop(t+at+d+.1)}}at+=1.3+Math.floor(Math.random()*3)*.65}}
-function music(){if(!ac)return;const on=opt.asmr&&opt.music&&opt.sound;if(on===playing)return;playing=on;const t=ac.currentTime;mbus.gain.cancelScheduledValues(t);mbus.gain.setTargetAtTime(on?1:0,t,on?1.2:.25);clearInterval(musicT);
+function music(){if(!ac)return;const on=opt.asmr&&opt.mvol>0;if(on===playing)return;playing=on;const t=ac.currentTime;mbus.gain.cancelScheduledValues(t);mbus.gain.setTargetAtTime(on?1:0,t,on?1.2:.25);clearInterval(musicT);
   if(on){nextBar=Math.max(nextBar,t+.1);const f=()=>{while(nextBar<ac.currentTime+2){bar(beat++,nextBar);nextBar+=BAR}};f();musicT=setInterval(f,500)}}
-document.addEventListener('visibilitychange',()=>{if(!ac)return;if(document.hidden)ac.suspend();else if(opt.sound)ac.resume()?.catch?.(()=>{})}); // nada suena con el juego en segundo plano
+document.addEventListener('visibilitychange',()=>{if(!ac)return;if(document.hidden)ac.suspend();else ac.resume()?.catch?.(()=>{})}); // nada suena con el juego en segundo plano
 addEventListener('pointerup',()=>wake());
 const sfx=new Proxy(LOUD,{get:(_,k)=>(opt.asmr?SOFT:LOUD)[k]});
 const buzz=p=>{if(opt.asmr)p=Array.isArray(p)?[10,140,10]:Math.min(p,6);if(opt.vib)try{navigator.vibrate?.(p)}catch{}};
@@ -524,13 +533,14 @@ addEventListener('keydown',e=>{if(document.querySelector('dialog[open]')||busy||
   const s=SH[S.hand[drag.i].s];drag.tg.ok=fits(S.b,s,drag.tg.x,drag.tg.y);look={x:B.x+(drag.tg.x+1)*c,y:B.y+(drag.tg.y+1)*c}});
 
 /* ---------- Paneles ---------- */
-function menu(){document.querySelectorAll('[data-m]').forEach(e=>e.setAttribute('aria-pressed',e.dataset.m===S.mode));document.querySelectorAll('[data-s]').forEach(e=>e.setAttribute('aria-pressed',e.dataset.s===(opt.asmr?opt.look:opt.skin)));$('oS').checked=opt.sound;$('oF').checked=opt.faces;$('oV').checked=opt.vib;$('oA').checked=opt.asmr;$('oM').checked=opt.music}
+function menu(){document.querySelectorAll('[data-m]').forEach(e=>e.setAttribute('aria-pressed',e.dataset.m===S.mode));document.querySelectorAll('[data-s]').forEach(e=>e.setAttribute('aria-pressed',e.dataset.s===(opt.asmr?opt.look:opt.skin)));for(const[i,v]of[['oS',opt.vol],['oM',opt.mvol]]){$(i).value=v;$(i).style.setProperty('--v',v+'%')}$('oF').checked=opt.faces;$('oV').checked=opt.vib;$('oA').checked=opt.asmr}
 $('menuB').onclick=()=>{if(busy)return;wake();menu();$('menu').showModal()};
 $('modes').onclick=e=>{const b=e.target.closest('[data-m]');if(b){$('menu').close();begin(b.dataset.m)}};
 $('skins').onclick=$('looks').onclick=e=>{const b=e.target.closest('[data-s]');if(b){opt[opt.asmr?'look':'skin']=b.dataset.s;keep();skin(true);menu()}};
 $('oA').onchange=e=>{opt.asmr=e.target.checked;keep();root.dataset.mood=opt.asmr?'asmr':'';shake=flash=punch=0;skin(true);menu();wake();sfx.clear(1,1,3);buzz(12)};
-$('oM').onchange=e=>{opt.music=e.target.checked;keep();wake();music()};
-$('oS').onchange=e=>{opt.sound=e.target.checked;keep();wake();music();sfx.pick()};$('oF').onchange=e=>{opt.faces=e.target.checked;keep()};$('oV').onchange=e=>{opt.vib=e.target.checked;keep();buzz(30)};
+for(const[i,k]of[['oS','vol'],['oM','mvol']])$(i).oninput=e=>{opt[k]=+e.target.value;e.target.style.setProperty('--v',opt[k]+'%');keep();wake();setVol();music()};
+$('oS').onchange=()=>sfx.drop(); // al soltar la barrita, una muestra
+$('oF').onchange=e=>{opt.faces=e.target.checked;keep()};$('oV').onchange=e=>{opt.vib=e.target.checked;keep();buzz(30)};
 $('undo').onclick=undo;$('close').onclick=()=>$('menu').close();$('menu').addEventListener('click',e=>{if(e.target===$('menu'))$('menu').close()});
 $('again').onclick=()=>{wake();$('end').close();begin(S.mode)};$('eu').onclick=()=>{$('end').close();undo()};$('demo').onclick=()=>{wake();demo()};$('end').oncancel=e=>e.preventDefault();
 
